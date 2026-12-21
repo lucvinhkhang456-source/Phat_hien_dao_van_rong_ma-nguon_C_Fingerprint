@@ -11,6 +11,11 @@ struct FeatureVector
     double cosine;
     double fingerprintOverlap;
     double tokenSimilarity;
+
+    // NÂNG CẤP: feature thứ 4 - độ tương đồng cấu trúc (LCS
+    // trên control flow) giúp phân biệt copy+rename với hai
+    // chương trình chỉ "giống cùng con chữ ngôn ngữ".
+    double structureSimilarity;
 };
 
 struct TrainingSample
@@ -29,9 +34,21 @@ private:
 
     vector<TrainingSample> trainingData;
 
+    struct Neighbor
+    {
+        double distance;
+        int label;
+    };
+
     double distance(
         const FeatureVector& a,
         const FeatureVector& b
+    );
+
+    // NÂNG CẤP: predict() và confidence() trước đây mỗi hàm tự tính
+    // và sort lại danh sách hàng xóm trùng lặp. Gom chung vào 1 hàm.
+    vector<Neighbor> findSortedNeighbors(
+        const FeatureVector& feature
     );
 
 public:

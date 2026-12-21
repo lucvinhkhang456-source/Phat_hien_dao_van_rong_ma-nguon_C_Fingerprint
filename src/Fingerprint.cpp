@@ -20,25 +20,27 @@ vector<string> tokenize(const string& code)
 
     string current;
 
-    for (size_t i = 0; i < code.length(); i++)
+    size_t n = code.length();
+
+    for (size_t i = 0; i < n; i++)
     {
         char c = code[i];
 
         // Comment //
-        if (c == '/' && i + 1 < code.length() && code[i + 1] == '/')
+        if (c == '/' && i + 1 < n && code[i + 1] == '/')
         {
-            while (i < code.length() && code[i] != '\n')
+            while (i < n && code[i] != '\n')
                 i++;
 
             continue;
         }
 
         // Comment /*
-        if (c == '/' && i + 1 < code.length() && code[i + 1] == '*')
+        if (c == '/' && i + 1 < n && code[i + 1] == '*')
         {
             i += 2;
 
-            while (i + 1 < code.length())
+            while (i + 1 < n)
             {
                 if (code[i] == '*' && code[i + 1] == '/')
                 {
@@ -48,6 +50,107 @@ vector<string> tokenize(const string& code)
 
                 i++;
             }
+
+            continue;
+        }
+
+        // FIX: Chuỗi literal "..."
+        // Trước đây dấu " bị tách thành token đơn lẻ trước khi kịp
+        // kiểm tra nhánh string -> nhánh này chưa bao giờ chạy.
+        // Giờ quét nguyên chuỗi (kể cả ký tự escape \") thành 1 token.
+        if (c == '"')
+        {
+            if (!current.empty())
+            {
+                tokens.push_back(current);
+                current.clear();
+            }
+
+            string lit = "\"";
+            i++;
+
+            while (i < n)
+            {
+                // Ký tự escape: \" \\ \n ...
+                if (code[i] == '\\' && i + 1 < n)
+                {
+                    lit += code[i];
+                    lit += code[i + 1];
+                    i += 2;
+                    continue;
+                }
+
+                // Dấu " đóng chuỗi (escape đã bị loại ở trên)
+                if (code[i] == '"')
+                {
+                    lit += code[i];
+                    i++;
+                    break;
+                }
+
+                // Chuỗi không đóng trong 1 dòng -> dừng an toàn
+                if (code[i] == '\n')
+                    break;
+
+                lit += code[i];
+                i++;
+            }
+
+            i--; // vòng for sẽ tự i++
+
+            tokens.push_back(lit);
+            continue;
+        }
+
+        // FIX: Ký tự literal '...' ('a', '\n', '0')
+        if (c == '\'')
+        {
+            if (!current.empty())
+            {
+                tokens.push_back(current);
+                current.clear();
+            }
+
+            string lit = "'";
+            i++;
+
+            while (i < n)
+            {
+                if (code[i] == '\\' && i + 1 < n)
+                {
+                    lit += code[i];
+                    lit += code[i + 1];
+                    i += 2;
+                    continue;
+                }
+
+                if (code[i] == '\'')
+                {
+                    lit += code[i];
+                    i++;
+                    break;
+                }
+
+                if (code[i] == '\n')
+                    break;
+
+                lit += code[i];
+                i++;
+            }
+
+            i--;
+
+            tokens.push_back(lit);
+            continue;
+        }
+
+        // FIX: Preprocessor directive (#include, #define, #ifndef...)
+        // Trước đây chỉ "include" vào từ khóa, còn "<iostream>" bị
+        // token hóa như code bình thường -> gây nhiễu fingerprint.
+        if (c == '#')
+        {
+            while (i < n && code[i] != '\n')
+                i++;
 
             continue;
         }
@@ -64,8 +167,66 @@ vector<string> tokenize(const string& code)
             continue;
         }
 
-        // Chữ hoặc số
-        if (isalnum(static_cast<unsigned char>(c)) || c == '_')
+        // Số literal
+        // FIX: hỗ trợ hex 0x1F, float 1.5, số mũ 1e-3, suffix 1.5f
+        // Trước đây 1.5 bị tách thành "1" "." "5" => "VAR" sai.
+        // Lưu ý: chỉ nhận số khi KHÔNG đang giữa 1 identifier
+        // (ví dụ area1, var2 chữ số là phần của tên biến).
+        if (isdigit(static_cast<unsigned char>(c)) && current.empty())
+        {
+            if (!current.empty())
+            {
+                tokens.push_back(current);
+                current.clear();
+            }
+
+            string num;
+            num += c;
+            i++;
+
+            while (i < n)
+            {
+                if (isalnum(static_cast<unsigned char>(code[i])))
+                {
+                    num += code[i];
+                    i++;
+                    continue;
+                }
+
+                // Dấu thập phân 1.5
+                if (code[i] == '.' &&
+                    i + 1 < n &&
+                    (isdigit(static_cast<unsigned char>(code[i + 1])) ||
+                     isalpha(static_cast<unsigned char>(code[i + 1]))))
+                {
+                    num += code[i];
+                    i++;
+                    continue;
+                }
+
+                // Số mũ có dấu: 1e-3, 1.5e+10
+                if ((code[i] == '+' || code[i] == '-') &&
+                    !num.empty() &&
+                    (num.back() == 'e' || num.back() == 'E') &&
+                    i + 1 < n &&
+                    isdigit(static_cast<unsigned char>(code[i + 1])))
+                {
+                    num += code[i];
+                    i++;
+                    continue;
+                }
+
+                break;
+            }
+
+            i--;
+
+            tokens.push_back(num);
+            continue;
+        }
+
+        // Chữ hoặc underscore (tên biến/hàm/từ khóa)
+        if (isalpha(static_cast<unsigned char>(c)) || c == '_')
         {
             current += c;
         }
@@ -78,7 +239,9 @@ vector<string> tokenize(const string& code)
             }
 
             // Toán tử 2 ký tự
-            if (i + 1 < code.length())
+            // FIX: bổ sung << >> -> :: và :: để stream/namespace
+            // không còn bị tách thành token đơn lẻ
+            if (i + 1 < n)
             {
                 string two;
                 two += c;
@@ -95,7 +258,11 @@ vector<string> tokenize(const string& code)
                     two == "+=" ||
                     two == "-=" ||
                     two == "*=" ||
-                    two == "/=")
+                    two == "/=" ||
+                    two == "<<" ||
+                    two == ">>" ||
+                    two == "->" ||
+                    two == "::")
                 {
                     tokens.push_back(two);
                     i++;
@@ -160,32 +327,36 @@ vector<string> normalizeTokens(const vector<string>& tokens)
         "false"
     };
 
-    for (const string& token : tokens)
+    for (size_t i = 0; i < tokens.size(); i++)
     {
-        // Số
-        bool isNumber = true;
+        const string& token = tokens[i];
 
-        for (char c : token)
-        {
-            if (!isdigit(static_cast<unsigned char>(c)))
-            {
-                isNumber = false;
-                break;
-            }
-        }
-
-        if (isNumber && !token.empty())
-        {
-            result.push_back("NUM");
-            continue;
-        }
-
-        // String
+        // FIX: String literal — trước đây tokenizer tách " thành
+        // token đơn nên nhánh này chưa bao giờ chạy. Giờ tokenizer
+        // gom nguyên chuỗi "..." thành 1 token nên luôn khớp.
         if (token.length() >= 2 &&
             token.front() == '"' &&
             token.back() == '"')
         {
             result.push_back("STRING");
+            continue;
+        }
+
+        // Char literal 'a' -> coi như hằng số NUM
+        if (token.length() >= 2 &&
+            token.front() == '\'' &&
+            token.back() == '\'')
+        {
+            result.push_back("NUM");
+            continue;
+        }
+
+        // Số: kiểm tra bằng chữ số đầu tiên thay vì "toàn bộ là chữ số",
+        // nhờ vậy các dạng 0x1F, 1.5f, 1e-3 cũng về NUM.
+        // (Tokenizer mới đã gom số nguyên dạng "1.5" thành 1 token.)
+        if (!token.empty() && isdigit(static_cast<unsigned char>(token[0])))
+        {
+            result.push_back("NUM");
             continue;
         }
 
@@ -201,7 +372,16 @@ vector<string> normalizeTokens(const vector<string>& tokens)
             (isalpha(static_cast<unsigned char>(token[0])) ||
              token[0] == '_'))
         {
-            result.push_back("VAR");
+            // NÂNG CẤP NORMALIZATION: phân biệt hàm với biến.
+            // Trước đây mọi identifier đều thành "VAR" => 2 chương
+            // trình khác nhau chỉ vì khác tên/cấu trúc cũng đạt
+            // token_similarity ~0.93. Giờ token đứng ngay trước "(",
+            // được gán "FUNC" để giữ lại cấu trúc gọi hàm.
+            if (i + 1 < tokens.size() && tokens[i + 1] == "(")
+                result.push_back("FUNC");
+            else
+                result.push_back("VAR");
+
             continue;
         }
 
@@ -244,23 +424,86 @@ vector<string> createKGrams(
 }
 
 // ============================================================
-// HASH K-GRAM
+// HASH TOKEN & HASH K-GRAM
+// ============================================================
+//
+// NÂNG CẤP ROLLING HASH:
+// Trước đây: mỗi k-gram được tạo thành chuỗi string rồi hash
+// nguyên chuỗi với FNV-1a -> tốn O(len·k).
+// Giờ: hash từng token một lần (FNV-1a), rồi trượt cửa sổ k-gram
+// theo Bing cyclic hash -> mỗi bước trượt tốn O(1), tổng O(len).
 // ============================================================
 
-vector<uint64_t> hashKGrams(
-    const vector<string>& kgrams)
+vector<uint64_t> hashTokens(const vector<string>& tokens)
 {
     vector<uint64_t> hashes;
+    hashes.reserve(tokens.size());
 
-    for (const string& gram : kgrams)
+    for (const string& token : tokens)
     {
         uint64_t hash = 1469598103934665603ULL;
 
-        for (unsigned char c : gram)
+        for (unsigned char c : token)
         {
             hash ^= c;
             hash *= 1099511628211ULL;
         }
+
+        hashes.push_back(hash);
+    }
+
+    return hashes;
+}
+
+static inline uint64_t rotL64(uint64_t value, int bits)
+{
+    bits &= 63;
+
+    if (bits == 0)
+        return value;
+
+    return (value << bits) |
+           (value >> (64 - bits));
+}
+
+vector<uint64_t> hashKGrams(
+    const vector<string>& tokens,
+    int k)
+{
+    vector<uint64_t> hashes;
+
+    if (k <= 0 ||
+        tokens.size() < static_cast<size_t>(k))
+    {
+        return hashes;
+    }
+
+    vector<uint64_t> tokenHashes =
+        hashTokens(tokens);
+
+    size_t n = tokens.size();
+
+    // Khởi tạo cửa sổ đầu tiên
+    uint64_t hash = 0;
+
+    for (size_t i = 0; i < static_cast<size_t>(k); i++)
+    {
+        hash = rotL64(hash, 1);
+        hash ^= tokenHashes[i];
+    }
+
+    hashes.push_back(hash);
+
+    int outgoingShift = k & 63;
+
+    // Trượt cửa sổ: XOR vào token mới, XOR ra token rơi khỏi
+    // cửa sổ (đã được xoay đủ k lần lúc còn trong cửa sổ)
+    for (size_t i = k; i < n; i++)
+    {
+        hash = rotL64(hash, 1);
+        hash ^= tokenHashes[i];
+        hash ^= rotL64(tokenHashes[i - k],
+                       outgoingShift);
 
         hashes.push_back(hash);
     }
@@ -346,6 +589,20 @@ vector<Fingerprint> winnowing(
 // TẠO FINGERPRINT HOÀN CHỈNH
 // ============================================================
 
+vector<Fingerprint> generateFingerprintsFromTokens(
+    const vector<string>& normalizedTokens,
+    int k,
+    int windowSize)
+{
+    vector<uint64_t> hashes =
+        hashKGrams(normalizedTokens, k);
+
+    return winnowing(
+        hashes,
+        windowSize
+    );
+}
+
 vector<Fingerprint> generateFingerprints(
     const string& code,
     int k,
@@ -356,14 +613,9 @@ vector<Fingerprint> generateFingerprints(
     vector<string> normalized =
         normalizeTokens(tokens);
 
-    vector<string> kgrams =
-        createKGrams(normalized, k);
-
-    vector<uint64_t> hashes =
-        hashKGrams(kgrams);
-
-    return winnowing(
-        hashes,
+    return generateFingerprintsFromTokens(
+        normalized,
+        k,
         windowSize
     );
 }
@@ -498,5 +750,105 @@ double tokenSimilarity(
 
     return dot /
            (sqrt(normA) * sqrt(normB));
+}
+
+// ============================================================
+// NÂNG CẤP: STRUCTURE SIMILARITY (FEATURE THỨ 4)
+// ============================================================
+// Sau normalization, 2 chương trình C++ khác nhau vẫn đạt
+// token_similarity ~0.9 vì dùng chung boilerplate ngôn ngữ
+// ("using namespace std", "int main", "return 0"...).
+//
+// Feature này bỏ hết tên/boilerplate và chỉ giữ KHUNG XƯƠNG
+// control flow: if/else/for/while/do/switch/case/break/
+// continue/return cùng { } ( ) ;
+//
+// - Copy + rename biến/hàm  -> cấu trúc gần y hệt -> điểm cao.
+// - Viết bài thật sự khác   -> khung lệnh khác -> điểm thấp.
+//
+// So khớp bằng LCS (Longest Common Subsequence), mỗi bên giới
+// hạn 2000 token để chi phí O(n·m) không vượt kiểm soát.
+// ============================================================
+
+static bool isStructureToken(const string& token)
+{
+    static const unordered_set<string> keywords =
+    {
+        "if", "else", "for", "while",
+        "do", "switch", "case",
+        "break", "continue", "return"
+    };
+
+    return keywords.count(token) ||
+           token == "{" ||
+           token == "}" ||
+           token == "(" ||
+           token == ")" ||
+           token == ";";
+}
+
+static vector<string> filterStructureTokens(
+    const vector<string>& tokens)
+{
+    vector<string> structure;
+    structure.reserve(tokens.size());
+
+    for (const string& token : tokens)
+    {
+        if (structure.size() >= 2000)
+            break;
+
+        if (isStructureToken(token))
+            structure.push_back(token);
+    }
+
+    return structure;
+}
+
+double structureSimilarity(
+    const vector<string>& a,
+    const vector<string>& b)
+{
+    vector<string> structureA =
+        filterStructureTokens(a);
+
+    vector<string> structureB =
+        filterStructureTokens(b);
+
+    if (structureA.empty() || structureB.empty())
+        return 0.0;
+
+    size_t m = structureA.size();
+    size_t n = structureB.size();
+
+    // LCS bằng DP 2 hàng để tiết kiệm bộ nhớ
+    vector<int> previousRow(n + 1, 0);
+    vector<int> currentRow(n + 1, 0);
+
+    for (size_t i = 1; i <= m; i++)
+    {
+        currentRow[0] = 0;
+
+        for (size_t j = 1; j <= n; j++)
+        {
+            if (structureA[i - 1] == structureB[j - 1])
+            {
+                currentRow[j] = previousRow[j - 1] + 1;
+            }
+            else
+            {
+                currentRow[j] = max(
+                    previousRow[j],
+                    currentRow[j - 1]);
+            }
+        }
+
+        swap(previousRow, currentRow);
+    }
+
+    int lcsLength = previousRow[n];
+
+    return 2.0 * static_cast<double>(lcsLength) /
+           static_cast<double>(m + n);
 }
 

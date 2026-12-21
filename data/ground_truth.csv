@@ -1,0 +1,7 @@
+file_a,file_b,label
+programA.cpp,programB.cpp,1
+programA.cpp,programC.cpp,0
+programA.cpp,programD.cpp,0
+programB.cpp,programC.cpp,0
+programB.cpp,programD.cpp,0
+programC.cpp,programD.cpp,0

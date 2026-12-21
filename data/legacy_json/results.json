@@ -1,0 +1,101 @@
+{
+    "total_programs": 4,
+    "results": [
+        {
+            "program_a": "programA.cpp",
+            "program_b": "programB.cpp",
+            "features": {
+                "cosine_similarity": 1.0000,
+                "fingerprint_overlap": 1.0000,
+                "token_similarity": 1.0000,
+                "structure_similarity": 1.0000
+            },
+            "knn": {
+                "k": 3,
+                "is_plagiarism": true,
+                "label": "CO DAU HIEU DAO VAN",
+                "confidence": 91.6735
+            }
+        },
+        {
+            "program_a": "programA.cpp",
+            "program_b": "programC.cpp",
+            "features": {
+                "cosine_similarity": 0.4326,
+                "fingerprint_overlap": 0.5556,
+                "token_similarity": 0.9471,
+                "structure_similarity": 0.7037
+            },
+            "knn": {
+                "k": 3,
+                "is_plagiarism": false,
+                "label": "KHONG CO DAU HIEU DAO VAN",
+                "confidence": 54.2741
+            }
+        },
+        {
+            "program_a": "programA.cpp",
+            "program_b": "programD.cpp",
+            "features": {
+                "cosine_similarity": 0.2245,
+                "fingerprint_overlap": 0.1667,
+                "token_similarity": 0.8844,
+                "structure_similarity": 0.5455
+            },
+            "knn": {
+                "k": 3,
+                "is_plagiarism": false,
+                "label": "KHONG CO DAU HIEU DAO VAN",
+                "confidence": 91.0232
+            }
+        },
+        {
+            "program_a": "programB.cpp",
+            "program_b": "programC.cpp",
+            "features": {
+                "cosine_similarity": 0.4326,
+                "fingerprint_overlap": 0.5556,
+                "token_similarity": 0.9471,
+                "structure_similarity": 0.7037
+            },
+            "knn": {
+                "k": 3,
+                "is_plagiarism": false,
+                "label": "KHONG CO DAU HIEU DAO VAN",
+                "confidence": 54.2741
+            }
+        },
+        {
+            "program_a": "programB.cpp",
+            "program_b": "programD.cpp",
+            "features": {
+                "cosine_similarity": 0.2245,
+                "fingerprint_overlap": 0.1667,
+                "token_similarity": 0.8844,
+                "structure_similarity": 0.5455
+            },
+            "knn": {
+                "k": 3,
+                "is_plagiarism": false,
+                "label": "KHONG CO DAU HIEU DAO VAN",
+                "confidence": 91.0232
+            }
+        },
+        {
+            "program_a": "programC.cpp",
+            "program_b": "programD.cpp",
+            "features": {
+                "cosine_similarity": 0.2092,
+                "fingerprint_overlap": 0.1786,
+                "token_similarity": 0.8768,
+                "structure_similarity": 0.7805
+            },
+            "knn": {
+                "k": 3,
+                "is_plagiarism": false,
+                "label": "KHONG CO DAU HIEU DAO VAN",
+                "confidence": 80.5107
+            }
+        }
+    ]
+}
